@@ -149,6 +149,7 @@ body {
 #fourier-arcade .fa-library td { font-variant-numeric: tabular-nums; }
 #fourier-arcade .fa-library td button { width: 100%; max-width: 116px; }
 #fourier-arcade .fa-library td button[data-recorded] { color: var(--print); }
+#fourier-arcade .fa-archive-more { margin-top: 12px; }
 #fourier-arcade .fa-library .fa-empty { border-top: 1px dashed var(--ink); padding-top: 12px; }
 #fourier-arcade .fa-sandbox { display: grid; gap: 13px; padding: clamp(12px, 2.6cqw, 42px) var(--page-gutter); }
 #fourier-arcade .fa-sandbox h2 { font: 850 clamp(34px, 6.7cqw, 64px)/.9 var(--display); text-transform: uppercase; }

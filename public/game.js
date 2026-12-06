@@ -6,7 +6,7 @@
     "hint", "hint-text", "draw", "instruction", "undo", "zero", "next", "error",
     "result", "score", "explanation", "share", "share-box", "share-value", "retry",
     "cover", "board", "drawing-tools", "home",
-    "game", "modes", "archive", "archive-rows",
+    "game", "modes", "archive", "archive-rows", "archive-more",
     "scores", "scores-rows", "scores-table", "scores-empty",
     "orbit-key", "sandbox", "sandbox-signal", "sandbox-spectrum", "sandbox-undo",
   ].map((name) => [name, find(name)]));
@@ -22,68 +22,75 @@
   const bellSin = (x) => gaussian(x) * Math.sin(Math.PI * x);
   const slopePeakAt = 1 / Math.sqrt(2 * Math.PI);
   const bellSlope = (x) => x * gaussian(x) / (slopePeakAt * gaussian(slopePeakAt));
-  const bank = {
-    forward: [
-      {
-        given: [gaussian, (t) => .5 * gaussian(t)],
-        answer: [gaussian, (f) => .5 * gaussian(f)],
-        formula: "x(t) = (1 + j/2) exp(−πt²)",
-        hint: "A Gaussian of this width keeps its shape under the transform.",
-        explanation: "The Gaussian maps to itself. The constant complex multiplier stays the same, so the imaginary bell is half as tall.",
-      },
-      {
-        given: [bellCos, bellSin],
-        answer: [(f) => gaussian(f - .5), zero],
-        formula: "x(t) = exp(−πt²) exp(jπt)",
-        hint: "A complex exponential shifts a spectrum along the frequency axis.",
-        explanation: "Multiplying by exp(jπt) shifts the real Gaussian spectrum to +0.5 Hz. The imaginary part is zero.",
-      },
-      {
-        given: [(t) => gaussian(t - .5), zero],
-        answer: [bellCos, (f) => -bellSin(f)],
-        formula: "x(t) = exp(−π(t − ½)²)",
-        hint: "A delay leaves spectral magnitude unchanged and adds a frequency-dependent phase.",
-        explanation: "A half-second delay multiplies the centered Gaussian spectrum by exp(−jπf). The real part is even and the imaginary part is odd.",
-      },
-    ],
-    inverse: [
-      {
-        given: [(f) => gaussian(f - .5), zero],
-        answer: [bellCos, bellSin],
-        formula: "X(f) = exp(−π(f − ½)²)",
-        hint: "A frequency shift becomes multiplication in time.",
-        explanation: "The +0.5 Hz shift multiplies the time-domain Gaussian by exp(jπt), adding cosine and sine components.",
-      },
-      {
-        given: [bellCos, bellSin],
-        answer: [(t) => gaussian(t + .5), zero],
-        formula: "X(f) = exp(−πf²) exp(jπf)",
-        hint: "A linear phase in frequency shifts the time-domain signal.",
-        explanation: "The positive phase slope advances the real Gaussian by half a second. The imaginary part is zero.",
-      },
-      {
-        given: [bellCos, (f) => -bellSin(f)],
-        answer: [(t) => gaussian(t - .5), zero],
-        formula: "X(f) = exp(−πf²) exp(−jπf)",
-        hint: "The conjugate symmetry tells you something about the time-domain imaginary part.",
-        explanation: "The negative phase slope delays the Gaussian by half a second. Conjugate symmetry makes the time-domain result real.",
-      },
-      {
-        given: [bellSlope, zero],
-        answer: [zero, bellSlope],
-        formula: "X(f) = C f exp(−πf²), peak = 1",
-        hint: "Multiplication by f is related to differentiation in time.",
-        explanation: "Inverting f times a Gaussian gives an imaginary derivative-shaped pulse. Its positive lobe is at positive time.",
-      },
-    ],
+  const launchPuzzles = {
+    forward: {
+      given: [(t) => gaussian(t - .5), zero],
+      answer: [bellCos, (f) => -bellSin(f)],
+      formula: "x(t) = exp(−π(t − ½)²)",
+      hint: "A delay leaves spectral magnitude unchanged and adds a frequency-dependent phase.",
+      explanation: "A half-second delay multiplies the centered Gaussian spectrum by exp(−jπf). The real part is even and the imaginary part is odd.",
+    },
+    inverse: {
+      given: [bellSlope, zero],
+      answer: [zero, bellSlope],
+      formula: "X(f) = C f exp(−πf²), peak = 1",
+      hint: "Multiplication by f is related to differentiation in time.",
+      explanation: "Inverting f times a Gaussian gives an imaginary derivative-shaped pulse. Its positive lobe is at positive time.",
+    },
   };
   const millisInDay = 86400000;
-  const day = Math.floor(Date.now() / millisInDay);
+  const launchDay = Date.UTC(2026, 11, 6) / millisInDay;
+  let day = Math.max(launchDay, Math.floor(Date.now() / millisInDay));
   const formatter = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+  const archiveFormatter = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
   const formatDay = (dayNumber) => formatter.format(new Date(dayNumber * millisInDay));
-  const epoch = Date.UTC(2026, 11, 1) / millisInDay;
-  const archiveLength = 14;
-  const select = (list, index) => list[((index % list.length) + list.length) % list.length];
+  const archiveBatch = 30;
+  let archiveLimit = archiveBatch;
+
+  function shiftedGaussian(shift, axis) {
+    const forward = axis === "t";
+    const input = forward ? "x(t)" : "X(f)";
+    const sign = forward ? -1 : 1;
+    return {
+      given: [(u) => gaussian(u - shift), zero],
+      answer: [
+        (v) => gaussian(v) * Math.cos(2 * Math.PI * shift * v),
+        (v) => sign * gaussian(v) * Math.sin(2 * Math.PI * shift * v),
+      ],
+      formula: input + " = exp(−π(" + axis + " − " + shift + ")²)",
+      hint: "Shifting a Gaussian leaves its transform magnitude unchanged and adds a linear phase.",
+      explanation: "The transform is a centered Gaussian times a complex exponential. Its real part is even and its imaginary part is odd, with a " +
+        (forward ? "negative" : "positive") + " phase slope.",
+    };
+  }
+
+  function modulatedGaussian(frequency, axis) {
+    const forward = axis === "t";
+    const input = forward ? "x(t)" : "X(f)";
+    const center = forward ? frequency : -frequency;
+    return {
+      given: [
+        (u) => gaussian(u) * Math.cos(2 * Math.PI * frequency * u),
+        (u) => gaussian(u) * Math.sin(2 * Math.PI * frequency * u),
+      ],
+      answer: [(v) => gaussian(v - center), zero],
+      formula: input + " = exp(−π" + axis + "²) exp(j2π × " + frequency + axis + ")",
+      hint: "A complex exponential shifts the bell in the other domain.",
+      explanation: "The complex exponential shifts the Gaussian to " + center + (forward ? " Hz" : " seconds") +
+        ". The imaginary part of the result is zero.",
+    };
+  }
+
+  function complexGaussian(imaginary, axis) {
+    const input = axis === "t" ? "x(t)" : "X(f)";
+    return {
+      given: [gaussian, (u) => imaginary * gaussian(u)],
+      answer: [gaussian, (v) => imaginary * gaussian(v)],
+      formula: input + " = (1 + j × " + imaginary + ") exp(−π" + axis + "²)",
+      hint: "A Gaussian of this width keeps its shape under the transform.",
+      explanation: "The Gaussian maps to itself, and the constant complex multiplier stays the same.",
+    };
+  }
 
   function windowedTone(frequency, axis) {
     return {
@@ -107,15 +114,23 @@
   }
 
   function puzzlesFor(date) {
-    // Keep the curves from the first playable edition so existing sketches still score against the same answer.
-    if (date === epoch + 5) return { forward: bank.forward[2], inverse: bank.inverse[3] };
-    const index = date - epoch;
-    const tone = select([.5, .75, 1, 1.25, 1.5], Math.floor(index / 5));
-    const factor = select([1.25, 1.5, 1.75, 2, 2.25], Math.floor(index / 5));
-    return {
-      forward: select([bank.forward[0], windowedTone(tone, "t"), bank.forward[1], scaledGaussian(factor, "t"), bank.forward[2]], index),
-      inverse: select([bank.inverse[0], bank.inverse[1], bank.inverse[3], windowedTone(tone, "f"), scaledGaussian(factor, "f")], index),
+    if (date === launchDay) return launchPuzzles;
+    const index = date - launchDay - 1;
+    const families = [
+      [windowedTone, .55],
+      [shiftedGaussian, .33],
+      [scaledGaussian, 1.35],
+      [modulatedGaussian, .45],
+      [complexGaussian, .22],
+    ];
+    // Vary the parameters each time a family comes up, identically for everyone on that date.
+    const cycle = Math.floor(index / families.length);
+    const variant = ((cycle * 173) % 499) / 1000;
+    const makePuzzle = (offset, axis) => {
+      const [build, base] = families[(index + offset) % families.length];
+      return build(Number((base + variant).toFixed(3)), axis);
     };
+    return { forward: makePuzzle(0, "t"), inverse: makePuzzle(2, "f") };
   }
 
   const count = 121;
@@ -677,7 +692,8 @@
   }
 
   function recordScore(date, direction, total) {
-    if (!Number.isInteger(date) || date > day || date < day - 3650 || !Number.isInteger(total) || total < 0 || total > 100) return;
+    if (!Number.isInteger(date) || date > day || date < Math.min(launchDay, day - 3650) ||
+        !Number.isInteger(total) || total < 0 || total > 100) return;
     const entry = personalBests.get(date) ?? {};
     entry[direction] = Math.max(total, entry[direction] ?? 0);
     personalBests.set(date, entry);
@@ -688,8 +704,10 @@
     const heading = document.createElement("th");
     const time = document.createElement("time");
     heading.scope = "row";
-    time.dateTime = new Date(date * millisInDay).toISOString().slice(0, 10);
-    time.textContent = formatDay(date);
+    const dateValue = new Date(date * millisInDay);
+    const dateLabel = archiveFormatter.format(dateValue);
+    time.dateTime = dateValue.toISOString().slice(0, 10);
+    time.textContent = playable && date === day ? "Today · " + dateLabel : dateLabel;
     heading.append(time);
     row.append(heading);
     for (const direction of directions) {
@@ -701,7 +719,7 @@
         button.type = "button";
         button.textContent = best === undefined ? "Play →" : best + "% ↗";
         button.toggleAttribute("data-recorded", best !== undefined);
-        button.setAttribute("aria-label", "Play " + name + " for " + formatDay(date) + (best === undefined ? "" : ", best " + best + "%"));
+        button.setAttribute("aria-label", "Play " + name + " for " + dateLabel + (best === undefined ? "" : ", best " + best + "%"));
         button.addEventListener("click", () => {
           if (openPuzzle(date, direction)) modeButtons.find((control) => control.dataset.mode === direction).focus();
         });
@@ -726,7 +744,10 @@
       button.setAttribute("aria-pressed", String(button.dataset.page === activePage));
     }
     if (screen === "archive") {
-      ui["archive-rows"].replaceChildren(...Array.from({ length: archiveLength }, (_, i) => makeDateRow(day - i - 1, true)));
+      const releasedCount = day - launchDay + 1;
+      const dates = Array.from({ length: Math.min(releasedCount, archiveLimit) }, (_, i) => day - i);
+      ui["archive-rows"].replaceChildren(...dates.map((date) => makeDateRow(date, true)));
+      ui["archive-more"].hidden = releasedCount <= archiveLimit;
     } else if (screen === "scores") {
       const dates = [...personalBests.keys()].sort((a, b) => b - a);
       ui["scores-empty"].hidden = dates.length > 0;
@@ -808,7 +829,7 @@
 
   function storeState() {
     const scores = [...personalBests.entries()].sort(([a], [b]) => b - a).slice(0, 60);
-    const drafts = [...sessions.keys()].filter(inArchive).map((date) => [date, packDrafts(date)]);
+    const drafts = [...sessions.keys()].filter(isPublished).map((date) => [date, packDrafts(date)]);
     const saved = { day, selectedDay, screen, mode, view, cameraRevision, scores, drafts, sandboxSignal: sandbox.signal };
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(saved));
@@ -825,10 +846,10 @@
     }
   }
 
-  const inArchive = (date) => Number.isInteger(date) && date <= day && date >= day - archiveLength;
+  const isPublished = (date) => Number.isInteger(date) && date >= launchDay && date <= day;
 
   function unpackDrafts(date, packed, restoreCamera) {
-    if (!inArchive(date) || !packed) return;
+    if (!isPublished(date) || !packed) return;
     const item = session(date);
     for (const [key, state] of Object.entries(item.drafts)) {
       const entry = packed[key];
@@ -879,17 +900,20 @@
       }
     }
     if (saved.day === day) {
-      selectedDay = inArchive(saved.selectedDay) ? saved.selectedDay : day;
+      const savedSelection = saved.selectedDay ?? saved.day;
+      const canRestoreSelection = isPublished(savedSelection);
+      selectedDay = canRestoreSelection ? savedSelection : day;
       if (["game", "archive", "scores", "sandbox"].includes(saved.screen)) screen = saved.screen;
       if (directions.includes(saved.mode)) mode = saved.mode;
-      if (["real", "imag", "both"].includes(saved.view)) view = saved.view;
+      if (canRestoreSelection && ["real", "imag", "both"].includes(saved.view)) view = saved.view;
+      else if (draft().done) view = "both";
     }
     snapCamera();
     render();
   }
 
   function openPuzzle(date, direction) {
-    if (active || orbitPointers.size) return false;
+    if (!isPublished(date) || active || orbitPointers.size) return false;
     if (selectedDay !== date || mode !== direction || screen !== "game") {
       selectedDay = date;
       mode = direction;
@@ -1113,6 +1137,12 @@
     render();
     storeState();
   });
+  ui["archive-more"].addEventListener("click", () => {
+    const firstAdded = ui["archive-rows"].rows.length;
+    archiveLimit += archiveBatch;
+    renderPages();
+    ui["archive-rows"].rows[firstAdded]?.querySelector("button")?.focus();
+  });
   for (const button of modeButtons) button.addEventListener("click", () => {
     openPuzzle(selectedDay, button.dataset.mode);
   });
@@ -1212,4 +1242,20 @@
   const saved = loadState();
   if (saved) restoreState(saved);
   else render();
+
+  let midnightTimer;
+  function refreshDay() {
+    clearTimeout(midnightTimer);
+    const now = Date.now();
+    const utcDay = Math.floor(now / millisInDay);
+    if (utcDay > day) {
+      day = utcDay;
+      render();
+    }
+    midnightTimer = setTimeout(refreshDay, (utcDay + 1) * millisInDay - now);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshDay();
+  });
+  refreshDay();
 })();

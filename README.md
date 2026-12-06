@@ -4,7 +4,7 @@ A daily drawing game for forward and inverse Fourier transforms. Sketch the
 real and imaginary parts, then compare your combined curve with the solution
 in 3D.
 
-- The daily puzzle changes at midnight UTC. The archive covers the previous 14 days.
+- A new forward and inverse puzzle unlock at midnight UTC. The archive keeps every released puzzle from December 6, 2026 onward.
 - The scoreboard, drafts, and sandbox sketch are saved in the current browser.
 - The sandbox shows the Fourier spectrum of a time signal as you draw.
 
