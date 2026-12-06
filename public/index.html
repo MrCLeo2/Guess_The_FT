@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111719">
+  <meta name="description" content="A five-round visual quiz about the Fourier transform. Match time-domain signals to their magnitude spectra.">
+  <title>Guess the Fourier Transform</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-content">
+      <a class="wordmark" href="./" aria-label="Guess the Fourier Transform home">
+        <span class="brand-icon" aria-hidden="true"></span>
+        <span>GUESS THE <strong>FT</strong></span>
+      </a>
+      <button class="help-button" id="help-button" type="button">
+        <span class="help-icon" aria-hidden="true">?</span> How to play
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Guess the <span>Fourier Transform</span></h1>
+      <p>One signal, four spectra. Which Fourier magnitude matches?</p>
+    </section>
+
+    <section class="game" id="game" aria-label="Fourier transform quiz">
+      <div class="game-status">
+        <div class="round-status">
+          <span id="round-label"></span>
+          <ol class="round-track" id="round-track" aria-label="Round progress"></ol>
+        </div>
+        <span class="score">SCORE <strong id="score">0</strong></span>
+      </div>
+
+      <div class="game-grid" id="round">
+        <section class="signal-panel" aria-labelledby="signal-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow"><span class="signal-dot" aria-hidden="true"></span> TIME DOMAIN</p>
+              <h2 id="signal-title" tabindex="-1">Input signal</h2>
+            </div>
+            <span class="notation">x(t)</span>
+          </div>
+          <div class="signal-plot">
+            <canvas id="signal" role="img" aria-label="Time-domain signal"></canvas>
+          </div>
+          <div class="plot-caption"><span>Amplitude</span><span>Time <span class="unit">(s)</span></span></div>
+        </section>
+
+        <section class="answers-panel" aria-labelledby="answers-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow"><span class="frequency-dot" aria-hidden="true"></span> FREQUENCY DOMAIN</p>
+              <h2 id="answers-title">Choose a spectrum</h2>
+            </div>
+            <span class="notation">|X(f)|</span>
+          </div>
+          <div class="answers" id="answers"></div>
+          <div class="plot-caption"><span>Normalized magnitude</span><span>Frequency <span class="unit">(Hz)</span></span></div>
+        </section>
+      </div>
+
+      <div class="round-footer" id="round-footer">
+        <p class="shortcut" id="shortcut">
+          <span>Keyboard</span> <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd>
+        </p>
+        <div class="feedback" role="status" aria-live="polite" aria-atomic="true">
+          <strong id="feedback-title"></strong>
+          <p id="feedback-body"></p>
+        </div>
+        <button class="primary-button" id="next-button" type="button" hidden>Next round <span aria-hidden="true">→</span></button>
+      </div>
+
+      <section class="results" id="results" aria-labelledby="results-title" hidden>
+        <h2 id="results-title" tabindex="-1">Quiz complete</h2>
+        <p class="final-score" id="final-score"></p>
+        <ol class="review" id="review"></ol>
+        <button class="primary-button" id="restart-button" type="button">Play again <span aria-hidden="true">↻</span></button>
+      </section>
+    </section>
+    <noscript><p class="notice">Enable JavaScript to play the quiz.</p></noscript>
+  </main>
+
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <form method="dialog">
+      <button class="close-button" aria-label="Close instructions" autofocus>×</button>
+    </form>
+    <h2 id="help-title">How to play</h2>
+    <ol>
+      <li>Look at the input signal in the time domain.</li>
+      <li>Pick its Fourier magnitude spectrum by selecting a plot or pressing <kbd>A</kbd> through <kbd>D</kbd>.</li>
+      <li>Read the explanation and continue. Each correct answer earns one point.</li>
+    </ol>
+    <p>The quiz uses the continuous-time Fourier transform with frequency <i>f</i> in hertz. Each spectrum is scaled to a peak of 1. Vertical stems represent ideal impulses, with heights indicating relative weights.</p>
+    <form method="dialog"><button class="primary-button">Got it</button></form>
+  </dialog>
+</body>
+</html>
