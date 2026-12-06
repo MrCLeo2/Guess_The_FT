@@ -2,7 +2,7 @@
   const root = document.getElementById("fourier-arcade");
   const find = (name) => root.querySelector("[data-" + name + "]");
   const ui = Object.fromEntries([
-    "daily", "title", "given", "input-label", "formula", "answer-label", "prompt",
+    "daily", "difficulty", "difficulty-label", "title", "given", "input-label", "formula", "answer-label", "prompt",
     "hint", "hint-text", "draw", "instruction", "undo", "zero", "next", "error",
     "result", "score", "explanation", "share", "share-box", "share-value", "retry",
     "cover", "board", "drawing-tools", "home",
@@ -23,6 +23,7 @@
   const slopePeakAt = 1 / Math.sqrt(2 * Math.PI);
   const bellSlope = (x) => x * gaussian(x) / (slopePeakAt * gaussian(slopePeakAt));
   const launchPuzzles = {
+    difficulty: "medium",
     forward: {
       given: [(t) => gaussian(t - .5), zero],
       answer: [bellCos, (f) => -bellSin(f)],
@@ -81,17 +82,6 @@
     };
   }
 
-  function complexGaussian(imaginary, axis) {
-    const input = axis === "t" ? "x(t)" : "X(f)";
-    return {
-      given: [gaussian, (u) => imaginary * gaussian(u)],
-      answer: [gaussian, (v) => imaginary * gaussian(v)],
-      formula: input + " = (1 + j × " + imaginary + ") exp(−π" + axis + "²)",
-      hint: "A Gaussian of this width keeps its shape under the transform.",
-      explanation: "The Gaussian maps to itself, and the constant complex multiplier stays the same.",
-    };
-  }
-
   function windowedTone(frequency, axis) {
     return {
       given: [(u) => gaussian(u) * Math.cos(2 * Math.PI * frequency * u), zero],
@@ -113,24 +103,77 @@
     };
   }
 
+  function triangularPulse(width, axis) {
+    const input = axis === "t" ? "x(t)" : "X(f)";
+    const sinc = (u) => u === 0 ? 1 : Math.sin(Math.PI * u) / (Math.PI * u);
+    return {
+      given: [(u) => Math.max(1 - Math.abs(u / width), 0), zero],
+      answer: [(v) => width * sinc(width * v) ** 2, zero],
+      formula: input + " = max(1 − |" + axis + "|/" + width + ", 0)",
+      hint: "A triangle can be formed by convolving two rectangular pulses.",
+      explanation: "Convolution becomes multiplication, so the two sinc factors give a squared sinc. Its central peak is " + width + ", and the imaginary part is zero.",
+    };
+  }
+
+  function delayedTone(frequency, axis) {
+    const forward = axis === "t";
+    const input = forward ? "x(t)" : "X(f)";
+    const delay = .5;
+    const centered = windowedTone(frequency, axis);
+    const magnitude = centered.answer[0];
+    const phase = (v) => (forward ? -1 : 1) * 2 * Math.PI * delay * v;
+    return {
+      given: [(u) => centered.given[0](u - delay), zero],
+      answer: [(v) => magnitude(v) * Math.cos(phase(v)), (v) => magnitude(v) * Math.sin(phase(v))],
+      formula: input + " = exp(−π(" + axis + " − ½)²) cos(2π × " + frequency + "(" + axis + " − ½))",
+      hint: "First transform the centered cosine-windowed bell. Then account for the shift.",
+      explanation: "The cosine makes two Gaussian peaks. The shift keeps that magnitude and adds a linear phase, giving an even real part and an odd imaginary part.",
+    };
+  }
+
+  function unequalPulses(shift, axis) {
+    const forward = axis === "t";
+    const input = forward ? "x(t)" : "X(f)";
+    const first = shiftedGaussian(-.45, axis);
+    const second = shiftedGaussian(shift, axis);
+    return {
+      given: [(u) => .65 * first.given[0](u) + .35 * second.given[0](u), zero],
+      answer: first.answer.map((component, i) => (v) => .65 * component(v) + .35 * second.answer[i](v)),
+      formula: input + " = 0.65 exp(−π(" + axis + " + 0.45)²) + 0.35 exp(−π(" + axis + " − " + shift + ")²)",
+      hint: "Transform each shifted pulse separately, then add the real and imaginary parts.",
+      explanation: "Each pulse contributes the same Gaussian envelope with its own phase. Adding those contributions gives a real even part and an imaginary odd part that survives because the pulses are unequal.",
+    };
+  }
+
+  const puzzleFamilies = {
+    easy: [[scaledGaussian, 1.3], [triangularPulse, .55]],
+    medium: [[windowedTone, .55], [shiftedGaussian, .33], [modulatedGaussian, .45]],
+    hard: [[delayedTone, .55], [unequalPulses, .45]],
+  };
+
+  function weeklyDifficultyOrder(week) {
+    // Shuffle one Monday–Sunday batch from its week number so all players share it.
+    const order = ["easy", "easy", "easy", "medium", "medium", "hard", "hard"];
+    let seed = Math.imul(week + 1, 0x9e3779b9);
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const j = Math.floor(seed / 2 ** 32 * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  }
+
   function puzzlesFor(date) {
     if (date === launchDay) return launchPuzzles;
     const index = date - launchDay - 1;
-    const families = [
-      [windowedTone, .55],
-      [shiftedGaussian, .33],
-      [scaledGaussian, 1.35],
-      [modulatedGaussian, .45],
-      [complexGaussian, .22],
-    ];
-    // Vary the parameters each time a family comes up, identically for everyone on that date.
-    const cycle = Math.floor(index / families.length);
-    const variant = ((cycle * 173) % 499) / 1000;
+    const difficulty = weeklyDifficultyOrder(Math.floor(index / 7))[index % 7];
+    const families = puzzleFamilies[difficulty];
+    const variant = ((index * 173) % 4093) / 8192;
     const makePuzzle = (offset, axis) => {
       const [build, base] = families[(index + offset) % families.length];
-      return build(Number((base + variant).toFixed(3)), axis);
+      return build(Number((base + variant).toFixed(4)), axis);
     };
-    return { forward: makePuzzle(0, "t"), inverse: makePuzzle(2, "f") };
+    return { difficulty, forward: makePuzzle(0, "t"), inverse: makePuzzle(1, "f") };
   }
 
   const count = 121;
@@ -782,6 +825,10 @@
     ui.daily.textContent = screen === "sandbox" ? "Practice" :
       (screen === "game" && selectedDay !== day ? "Archive puzzle · " + formatDay(selectedDay) :
         "Daily Fourier puzzle · " + formatDay(day)) + " UTC";
+    ui.difficulty.hidden = screen !== "game";
+    const difficulty = session(selectedDay).puzzles.difficulty;
+    ui.difficulty.dataset.difficulty = difficulty;
+    ui["difficulty-label"].textContent = difficulty[0].toUpperCase() + difficulty.slice(1);
     ui.title.textContent = forward ? "Draw the spectrum" : "Draw the time signal";
     ui.given.textContent = forward ? "Given · Time domain" : "Given · Frequency domain";
     ui["input-label"].textContent = forward ? "x(t)" : "X(f)";

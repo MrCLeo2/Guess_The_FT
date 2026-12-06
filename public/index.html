@@ -12,7 +12,13 @@
 <main id="fourier-arcade" aria-label="Guess the FT daily puzzle">
   <header class="fa-masthead">
     <div class="fa-headline">
-      <div class="fa-date" data-daily></div>
+      <div class="fa-edition">
+        <div class="fa-date" data-daily></div>
+        <div class="fa-difficulty" data-difficulty hidden>
+          <span class="fa-traffic-light" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span data-difficulty-label></span>
+        </div>
+      </div>
       <h1>Guess the <span>FT</span></h1>
     </div>
     <div class="fa-art" aria-hidden="true"><canvas data-cover></canvas></div>
