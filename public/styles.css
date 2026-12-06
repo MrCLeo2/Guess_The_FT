@@ -160,6 +160,8 @@ body {
 #fourier-arcade [data-sandbox-signal] { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
 #fourier-arcade[data-compact] .fa-sandbox-plots { grid-template-columns: minmax(0, 1fr); }
 #fourier-arcade .fa-result { padding: 9px 12px; color: var(--ticket-ink); background: var(--ticket); display: grid; gap: 5px; border-left: 6px solid var(--red); }
+#fourier-arcade .fa-result[data-match="medium"] { background: #ffe5a9; border-left-color: #a4600d; }
+#fourier-arcade .fa-result[data-match="high"] { background: #d9f2cb; border-left-color: #308147; }
 #fourier-arcade .fa-result strong { font: 800 25px/1 var(--display); text-transform: uppercase; }
 #fourier-arcade .fa-result textarea { width: 100%; min-height: 61px; color: inherit; background: var(--cream); border: 1px solid currentColor; padding: 7px; font: inherit; }
 #fourier-arcade .fa-footer { padding: 0 var(--page-gutter) 14px; color: var(--soft-ink); }

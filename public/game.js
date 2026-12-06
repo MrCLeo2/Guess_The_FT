@@ -788,6 +788,7 @@
     syncTurnControls();
     if (state.done) {
       const { scores, total } = scoreText();
+      ui.result.dataset.match = total >= 80 ? "high" : total >= 50 ? "medium" : "low";
       ui.score.textContent = "Match " + total + "% · Real " + scores[0] + "% · Imaginary " + scores[1] + "%";
       ui.explanation.textContent = challenge().explanation;
     }
