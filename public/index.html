@@ -3,11 +3,135 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Guess the Fourier Transform</title>
+  <meta name="description" content="A daily Fourier transform drawing game. Sketch the real and imaginary parts, explore them in 3D, or experiment in the live sandbox.">
+  <title>Guess the FT · Daily Fourier Puzzle</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./game.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>Guess the Fourier Transform</h1>
-  </main>
+<main id="fourier-arcade" aria-label="Guess the FT daily puzzle">
+  <header class="fa-masthead">
+    <div class="fa-headline">
+      <div class="fa-date" data-daily></div>
+      <h1>Guess the <span>FT</span></h1>
+    </div>
+    <div class="fa-art" aria-hidden="true"><canvas data-cover></canvas></div>
+  </header>
+  <div class="fa-strip">
+    <div class="fa-modes" data-modes role="group" aria-label="Challenge direction">
+      <button type="button" data-mode="forward" aria-pressed="true"><span class="fa-mode-symbol" aria-hidden="true">→</span> Forward FT</button>
+      <button type="button" data-mode="inverse" aria-pressed="false"><span class="fa-mode-symbol" aria-hidden="true">←</span> Inverse FT</button>
+    </div>
+    <nav class="fa-nav" aria-label="Fourier Arcade">
+      <button type="button" data-page="today" aria-pressed="true">Today</button>
+      <button type="button" data-page="archive" aria-pressed="false">Archive</button>
+      <button type="button" data-page="scores" aria-pressed="false">Scoreboard</button>
+      <button type="button" data-page="sandbox" aria-pressed="false">Sandbox</button>
+    </nav>
+  </div>
+  <div class="fa-game" data-game>
+    <section class="fa-ticket" aria-label="Given signal">
+      <header><span class="fa-label" data-given>Given · Time domain</span><span class="fa-label" data-input-label>x(t)</span></header>
+      <p class="fa-formula" data-formula></p>
+      <canvas data-prompt role="img" aria-label="Plot of the given signal"></canvas>
+      <div class="fa-row">
+        <div class="fa-key"><span><i aria-hidden="true"></i>Real</span><span><i class="fa-imag" aria-hidden="true"></i>Imag</span></div>
+        <button type="button" data-hint aria-expanded="false" aria-controls="fa-hint">Hint +</button>
+      </div>
+      <p class="fa-hint" data-hint-text id="fa-hint" hidden></p>
+    </section>
+    <section class="fa-board" data-board aria-label="Sketch your answer">
+      <div class="fa-board-top">
+        <div class="fa-topline">
+          <div><div class="fa-label" data-answer-label>Your X(f)</div><h2 data-title>Draw the spectrum</h2></div>
+          <div class="fa-plane" role="group" aria-label="View controls">
+            <button type="button" data-view="real" aria-pressed="true">Real</button>
+            <button type="button" data-view="imag" aria-pressed="false">Imag</button>
+            <button type="button" data-view="both" aria-pressed="false"
+              aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown Q E Plus Minus"
+              data-tooltip="3D curve. Arrow keys orbit, Shift plus arrows pan, Q and E roll, and plus and minus zoom.">Function</button>
+            <button type="button" data-home disabled>Reset view</button>
+          </div>
+        </div>
+        <p class="fa-note" data-instruction aria-live="polite">Draw the real part across the grid.</p>
+      </div>
+      <canvas data-draw role="img" aria-label="Drawing grid for your answer"></canvas>
+      <div class="fa-board-bottom">
+        <div class="fa-key fa-orbit-key" data-orbit-key hidden>
+          <span><i aria-hidden="true"></i>Your combined sketch</span>
+          <span><i class="fa-real-trace" aria-hidden="true"></i>Real</span>
+          <span><i class="fa-imag-trace" aria-hidden="true"></i>Imaginary</span>
+          <span><i class="fa-solution" aria-hidden="true"></i>Solution</span>
+        </div>
+        <div class="fa-row" data-drawing-tools>
+          <div class="fa-tools" role="group" aria-label="Sketch tools">
+            <button type="button" data-undo>Undo</button>
+            <button type="button" data-zero>Set zero</button>
+          </div>
+          <button class="fa-action" type="button" data-next>Draw imaginary →</button>
+        </div>
+        <p role="alert" data-error hidden></p>
+        <div class="fa-result" data-result hidden>
+          <strong data-score aria-live="polite"></strong>
+          <p class="fa-note" data-explanation></p>
+          <div class="fa-row">
+            <button type="button" data-share>Share score</button>
+            <button type="button" data-retry>Try again</button>
+          </div>
+          <label class="fa-note" data-share-box hidden>Copy your spoiler-free score
+            <textarea data-share-value readonly></textarea>
+          </label>
+        </div>
+      </div>
+    </section>
+  </div>
+  <section class="fa-library" data-archive aria-labelledby="fa-archive-heading" hidden>
+    <h2 id="fa-archive-heading">Puzzle archive</h2>
+    <p class="fa-note">The previous 14 daily puzzles. Choose a date and direction to play.</p>
+    <table aria-label="Past puzzles">
+      <thead><tr><th scope="col">Date</th><th scope="col">Forward FT</th><th scope="col">Inverse FT</th></tr></thead>
+      <tbody data-archive-rows></tbody>
+    </table>
+  </section>
+  <section class="fa-library" data-scores aria-labelledby="fa-scores-heading" hidden>
+    <h2 id="fa-scores-heading">Your scoreboard</h2>
+    <p class="fa-note">Your best match for each date and direction.</p>
+    <p class="fa-empty" data-scores-empty>Finish a puzzle to record your first score.</p>
+    <table data-scores-table aria-label="Personal best scores" hidden>
+      <thead><tr><th scope="col">Date</th><th scope="col">Forward FT</th><th scope="col">Inverse FT</th></tr></thead>
+      <tbody data-scores-rows></tbody>
+    </table>
+  </section>
+  <section class="fa-sandbox" data-sandbox aria-labelledby="fa-sandbox-heading" hidden>
+    <h2 id="fa-sandbox-heading">Fourier sandbox</h2>
+    <p class="fa-note fa-sandbox-copy">Sketch a real signal. Its Fourier transform updates as you draw. The signal is zero outside the sketch window.</p>
+    <div class="fa-sandbox-plots">
+      <section class="fa-board fa-sandbox-panel" aria-labelledby="fa-sandbox-signal-title">
+        <div class="fa-board-top"><h3 id="fa-sandbox-signal-title">Time signal x(t)</h3></div>
+        <canvas class="fa-sandbox-canvas" data-sandbox-signal role="img" aria-label="Drawing grid for a real time signal from minus two to plus two seconds"></canvas>
+        <div class="fa-board-bottom">
+          <div class="fa-tools" role="group" aria-label="Sandbox sketch tools">
+            <button type="button" data-sandbox-preset="gaussian">Gaussian</button>
+            <button type="button" data-sandbox-preset="pulse">Pulse</button>
+            <button type="button" data-sandbox-preset="clear">Clear</button>
+            <button type="button" data-sandbox-undo disabled>Undo</button>
+          </div>
+        </div>
+      </section>
+      <section class="fa-board fa-sandbox-panel" aria-labelledby="fa-sandbox-spectrum-title">
+        <div class="fa-board-top"><h3 id="fa-sandbox-spectrum-title">Live spectrum X(f)</h3></div>
+        <canvas class="fa-sandbox-canvas" data-sandbox-spectrum role="img" aria-label="Live real and imaginary Fourier spectrum from minus four to plus four hertz"></canvas>
+        <div class="fa-board-bottom">
+          <div class="fa-key fa-orbit-key">
+            <span><i class="fa-real-trace" aria-hidden="true"></i>Real</span>
+            <span><i class="fa-imag-trace" aria-hidden="true"></i>Imaginary</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+  <div class="fa-footer fa-label">Time in seconds · Frequency in hertz</div>
+</main>
+  <noscript>Enable JavaScript to play Guess the FT.</noscript>
 </body>
 </html>
